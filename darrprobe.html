@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Darrprobe App</title>
+<style>
+body {
+  font-family: 'Segoe UI', sans-serif;
+  margin: 0;
+  padding: 0;
+  background: linear-gradient(135deg, #e8d5c4, #c9a27e, #f6ede6);
+  color: #4b3832;
+}
+.container { width:100%; min-height:100vh; padding:15px; box-sizing:border-box; }
+h1 { text-align:center; font-size:2rem; margin-bottom:15px; }
+h2 { text-align:center; font-size:1.4rem; }
+.box { background:rgba(255,255,255,0.92); padding:15px; border-radius:15px; margin-bottom:15px; box-shadow:0 4px 12px rgba(0,0,0,0.15); }
+input, select, button { width:100%; padding:14px; margin:8px 0; border-radius:10px; border:1px solid #ccc; font-size:1.1rem; box-sizing:border-box; }
+button { background:#b08968; color:white; cursor:pointer; font-weight:bold; }
+button:hover { background:#9c6644; }
+.verlauf-card { background: linear-gradient(135deg,#f5e4d7,#e6ccb2); border-radius:12px; padding:14px; margin-bottom:10px; font-size:1rem; box-shadow:0 2px 6px rgba(0,0,0,0.1); position:relative; }
+.del-btn { font-size:0.8rem; padding:6px 8px; background:#777; border:none; color:white; border-radius:6px; cursor:pointer; margin-top:5px; }
+.del-btn:hover { background:#444; }
+.small-btn { background:#777; font-size:1rem; padding:10px; }
+.small-btn:hover { background:#444; }
+#feuchtigkeit { text-align:center; font-weight:bold; font-size:1.8rem; margin-top:10px; }
+.toggle-header { cursor:pointer; font-weight:bold; font-size:1.3rem; display:flex; justify-content:space-between; align-items:center; }
+.arrow { font-size:1.4rem; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<h1>🌳 Darrprobe App</h1>
+
+<div class="box">
+<h2>Neue Messung</h2>
+👤 Name:<input id="name">
+📅 Datum:<input type="date" id="datum">
+🚚 Lieferant:<input id="lieferant">
+🌳 Holzart:
+<select id="holzart">
+  <option>Eiche</option>
+  <option>Esche</option>
+  <option>Buche</option>
+  <option>Nuss</option>
+  <option>Iroko</option>
+  <option>Merbau</option>
+  <option>Buche ged.</option>
+  <option>Ahorn eur.</option>
+  <option>Fichte</option>
+  <option>Pappel</option>
+  <option>Birke</option>
+  <option>Eiche kerng.</option>
+  <option>Eiche ged.</option>
+  <option>Kirsche</option>
+  <option>Birne</option>
+  <option>Kiefer</option>
+  <option>Ahorn can.</option>
+</select>
+⚖️ Rohgewicht:<input id="rohgewicht" type="number">
+⚖️ Trockengewicht:<input id="trockengewicht" type="number">
+<button onclick="berechne()">🧮 Berechnen</button>
+<div id="feuchtigkeit"></div>
+<p style="text-align:center;">Optimal: 6–8 %</p>
+</div>
+
+<div class="box">
+<div class="toggle-header" onclick="toggleVerlauf()">
+📜 Verlauf<span id="arrow" class="arrow">▼</span>
+</div>
+<div id="verlaufContainer">
+<button class="small-btn" onclick="loescheVerlauf()">❌ Verlauf löschen</button>
+<div id="verlauf"></div>
+<button class="small-btn" onclick="exportTagExcel()">📄 Excel Tagesliste</button>
+<button class="small-btn" onclick="diagrammTag()">📊 Tages Diagramm</button>
+</div>
+</div>
+
+</div>
+
+<script>
+let verlauf = JSON.parse(localStorage.getItem("darrprobe")) || [];
+zeigeVerlauf();
+
+const holzarten = [
+"Eiche","Esche","Buche","Nuss","Iroko","Merbau","Buche ged.","Ahorn eur.",
+"Fichte","Pappel","Birke","Eiche kerng.","Eiche ged.","Kirsche","Birne","Kiefer","Ahorn can."
+];
+
+function toggleVerlauf(){
+  const c = document.getElementById("verlaufContainer");
+  const arrow = document.getElementById("arrow");
+  if(c.style.display==="none"){c.style.display="block"; arrow.textContent="▼";}
+  else {c.style.display="none"; arrow.textContent="▶";}
+}
+
+function berechne(){
+  const name=document.getElementById("name").value.trim();
+  const datum=document.getElementById("datum").value;
+  const lieferant=document.getElementById("lieferant").value.trim();
+  const holzart=document.getElementById("holzart").value;
+  const roh=parseFloat(document.getElementById("rohgewicht").value);
+  const trocken=parseFloat(document.getElementById("trockengewicht").value);
+  if(!name||!datum||!lieferant||isNaN(roh)||isNaN(trocken)){alert("Bitte alles ausfüllen!");return;}
+  if(trocken>roh){alert("Trockengewicht kann nicht größer als Rohgewicht sein!");return;}
+  const feuchtigkeit=((roh-trocken)/trocken*100).toFixed(2);
+  let farbe="red";
+  if(feuchtigkeit>=6&&feuchtigkeit<=8)farbe="green";
+  else if(feuchtigkeit>=4&&feuchtigkeit<=12)farbe="orange";
+  document.getElementById("feuchtigkeit").innerHTML=`<span style="color:${farbe};">💧 ${feuchtigkeit}%</span>`;
+  const eintrag={id:Date.now(),name,datum,lieferant,holzart,roh,trocken,feuchtigkeit};
+  verlauf.unshift(eintrag);
+  localStorage.setItem("darrprobe",JSON.stringify(verlauf));
+  zeigeVerlauf();
+}
+
+function zeigeVerlauf(){
+  const div=document.getElementById("verlauf"); div.innerHTML="";
+  verlauf.forEach(e=>{
+    const card=document.createElement("div"); card.className="verlauf-card";
+    card.innerHTML=`<b>${e.name}</b> | ${e.datum}<br>🚚 ${e.lieferant} | 🌳 ${e.holzart}<br>💧 ${e.feuchtigkeit}% | Roh: ${e.roh}g | Trocken: ${e.trocken}g<button class="del-btn" onclick="loescheEintrag(${e.id})">❌ Löschen</button>`;
+    div.appendChild(card);
+  });
+}
+
+function loescheEintrag(id){verlauf=verlauf.filter(e=>e.id!==id);localStorage.setItem("darrprobe",JSON.stringify(verlauf));zeigeVerlauf();}
+function loescheVerlauf(){if(confirm("Alles löschen?")){verlauf=[];localStorage.removeItem("darrprobe");zeigeVerlauf();}}
+
+// --- Tages-CSV Export ---
+function exportTagExcel(){
+  const datum=prompt("Datum eingeben (YYYY-MM-DD):"); if(!datum)return;
+  const daten=verlauf.filter(e=>e.datum===datum); if(daten.length===0){alert("Keine Werte für diesen Tag!"); return;}
+  let csv="Name,Lieferant,Holzart,Rohgewicht,Trockengewicht,Feuchtigkeit\n";
+  daten.forEach(e=>{csv+=`${e.name},${e.lieferant},${e.holzart},${e.roh},${e.trocken},${e.feuchtigkeit}\n`;});
+  const blob=new Blob([csv],{type:"text/csv"}); const url=URL.createObjectURL(blob);
+  const a=document.createElement("a"); a.href=url; a.download=`Darrprobe_${datum}.csv`; a.click();
+}
+
+// --- Tages-Diagramm ---
+function diagrammTag(){
+  const datum=prompt("Datum für Diagramm (YYYY-MM-DD):"); if(!datum)return;
+  const daten=verlauf.filter(e=>e.datum===datum); if(daten.length===0){alert("Keine Werte für diesen Tag!"); return;}
+  const werte=daten.map(e=>parseFloat(e.feuchtigkeit));
+  const canvas=document.createElement("canvas"); canvas.width=350; canvas.height=200;
+  const ctx=canvas.getContext("2d");
+  const max=Math.max(...werte)+2;
+  ctx.fillStyle="#ffffff"; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle="#000"; ctx.beginPath(); ctx.moveTo(30,10); ctx.lineTo(30,180); ctx.lineTo(340,180); ctx.stroke();
+  werte.forEach((v,i)=>{const x=50+i*40; const y=180-(v/max*150); ctx.fillStyle="#b08968"; ctx.fillRect(x,y,25,180-y); ctx.fillStyle="#000"; ctx.fillText(v+"%",x,y-5);});
+  const win=window.open(""); win.document.write("<h2>Diagramm "+datum+"</h2>"); win.document.body.appendChild(canvas);
+}
+</script>
+
+</body>
+</html>
